@@ -14,5 +14,11 @@ win:
   target: nsis
   icon: resources/icon.png
 nsis:
+  # One click: no admin rights, installs for this user, then starts Bol.
   oneClick: true
   perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Bol
+  runAfterFinish: true
+  artifactName: Bol-Setup-${version}.exe

@@ -2,6 +2,7 @@
 // window and the native layer, and runs the brain (an Engine) in-process.
 
 import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, nativeImage, screen, session, shell, Tray } from 'electron'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Command, type BrainEvent } from '../shared/events'
@@ -144,6 +145,17 @@ function buildTray() {
 			{ label: 'Open Bol folder', click: () => void shell.openPath(BOL_DIR) },
 			{ label: 'Copy log', click: () => clipboard.writeText(logLines.join('\n')) },
 			{ type: 'separator' },
+			// Only the installed app: in development it would register the bare Electron binary.
+			...(app.isPackaged
+				? [
+						{
+							label: 'Start with Windows',
+							type: 'checkbox' as const,
+							checked: app.getLoginItemSettings().openAtLogin,
+							click: (item: Electron.MenuItem) => app.setLoginItemSettings({ openAtLogin: item.checked }),
+						},
+					]
+				: []),
 			{ label: 'Quit Bol', click: () => app.quit() },
 		]),
 	)
@@ -214,6 +226,16 @@ app.on('will-quit', () => {
 
 app.whenReady().then(async () => {
 	app.setAppUserModelId('dev.bol.windows')
+	// The first launch of the installed app turns on "Start with Windows" (a hotkey assistant should be there after a
+	// restart); unticking it in the tray menu sticks, because this only runs once.
+	if (app.isPackaged) {
+		const marker = join(BOL_DIR, '.login-item-set')
+		if (!existsSync(marker)) {
+			app.setLoginItemSettings({ openAtLogin: true })
+			mkdirSync(BOL_DIR, { recursive: true })
+			writeFileSync(marker, '')
+		}
+	}
 	settings = await loadSettings()
 
 	// The only window is our own bar, and it needs the microphone; nothing else gets any permission.
