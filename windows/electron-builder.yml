@@ -7,6 +7,9 @@ files:
   - out/**
   - resources/**
   - package.json
+  # The Agent SDK's per-platform packages carry a whole Claude Code binary. Bol drives the user's own installed
+  # Claude Code (pathToClaudeCodeExecutable) and must never ship one.
+  - '!node_modules/@anthropic-ai/claude-agent-sdk-*/**'
 # The Agent SDK spawns Claude Code with files from its package: keep them outside the asar.
 asarUnpack:
   - node_modules/@anthropic-ai/**
