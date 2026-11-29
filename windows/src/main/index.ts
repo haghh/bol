@@ -1,7 +1,7 @@
 // Bol for Windows: the Electron main process. It owns the tray icon, the global hotkey, the voice bar
 // window and the native layer, and runs the brain (an Engine) in-process.
 
-import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, nativeImage, screen, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, Tray } from 'electron'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,8 +37,9 @@ let status: { isReady: boolean; backend: string | null; error: string | null } =
 /** Recent log lines, for "Copy log" in the tray menu. */
 const logLines: string[] = []
 
+/** Icons ship inside app.asar (electron-builder `files`); Electron reads them from there directly. */
 function resource(name: string): string {
-	return app.isPackaged ? join(process.resourcesPath, 'resources', name) : join(app.getAppPath(), 'resources', name)
+	return join(app.getAppPath(), 'resources', name)
 }
 
 function createBar(): BrowserWindow {
@@ -46,6 +47,7 @@ function createBar(): BrowserWindow {
 		width: BAR_WIDTH,
 		height: BAR_HEIGHT,
 		show: false,
+		icon: resource('bol.ico'),
 		frame: false,
 		transparent: true,
 		resizable: false,
@@ -130,8 +132,10 @@ function registerToggleShortcut() {
 }
 
 function buildTray() {
-	const icon = nativeImage.createFromPath(resource('tray.png')).resize({ width: 16, height: 16 })
-	tray = new Tray(icon)
+	// A one-colour glyph that matches the taskbar: white on dark, black on light.
+	const trayIcon = () => nativeImage.createFromPath(resource(nativeTheme.shouldUseDarkColors ? 'tray-white.ico' : 'tray-black.ico'))
+	tray = new Tray(trayIcon())
+	nativeTheme.on('updated', () => tray?.setImage(trayIcon()))
 	tray.setToolTip('Bol')
 	tray.on('click', () => showBar({ isListening: true }))
 	tray.setContextMenu(

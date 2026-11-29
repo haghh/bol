@@ -15,7 +15,7 @@ asarUnpack:
   - node_modules/@anthropic-ai/**
 win:
   target: nsis
-  icon: resources/icon.png
+  icon: resources/bol.ico
 nsis:
   # One click: no admin rights, installs for this user, then starts Bol.
   oneClick: true
