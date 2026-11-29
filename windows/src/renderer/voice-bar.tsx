@@ -3,7 +3,7 @@
 // Hold the hotkey to talk (listening), release to send (thinking), and the reply is read aloud (speaking).
 // You can still type into it.
 
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { BrainEvent } from '../shared/events'
 import type { Settings } from '../shared/settings'
 import type { VoiceEvent } from '../shared/voice-ipc'
@@ -329,83 +329,182 @@ export function VoiceBar() {
 				: state.isSpeaking
 					? 'Speaking'
 					: label[state.phase]
-	const orbClass = state.voice === 'listening' ? 'is-listening' : isBusy ? 'is-busy' : state.isSpeaking ? 'is-speaking' : ''
+	// What the orb on the left shows, and how the gradient ring around the bar moves.
+	const mode: OrbMode =
+		state.voice === 'listening'
+			? 'listening'
+			: isBusy
+				? 'busy'
+				: state.isSpeaking
+					? 'speaking'
+					: state.phase === 'error'
+						? 'error'
+						: state.phase === 'replied'
+							? 'done'
+							: 'idle'
+	const ringClass = { listening: 'is-fast', busy: 'is-dim', speaking: '', error: 'is-error', done: 'is-still', idle: 'is-still' }[mode]
+	const isShimmering = isBusy && !isSettingsOpen
+	const canCopy = (state.phase === 'replied' || state.phase === 'error') && state.text !== '' && !isSettingsOpen
 
 	return (
 		<div className="stage">
 			<div
-				className={`bar phase-${state.phase} ${isSettingsOpen ? 'is-settings' : ''}`}
+				className={`ring ${ringClass} ${isSettingsOpen ? 'is-settings' : ''}`}
 				onMouseEnter={() => setIsHovering(true)}
 				onMouseLeave={() => setIsHovering(false)}
 			>
-				<div className="header">
-					<span className={`orb ${orbClass}`} style={state.isSpeaking ? { transform: `scale(${1 + level * 0.9})` } : undefined} aria-hidden />
-					<span className="status">{title}</span>
-					{isBusy && !isSettingsOpen && (
-						<span className="meta">
-							{state.steps > 0 ? `${state.steps} step${state.steps === 1 ? '' : 's'} · ` : ''}
-							{elapsed}
-						</span>
-					)}
-					{state.isSpeaking && !isSettingsOpen && <span className="meta">Esc to stop</span>}
-					<button className="gear" onClick={isSettingsOpen ? closeSettings : openSettings} aria-label="Voice settings" title="Voice settings">
-						⚙
-					</button>
-					<button className="close" onClick={hide} aria-label="Hide">
-						×
-					</button>
-				</div>
+				<div className={`bar phase-${state.phase}`}>
+					{(mode === 'listening' || mode === 'speaking') && <div className={`glow glow-${mode}`} aria-hidden />}
+					{!isSettingsOpen && <Orb mode={mode} level={level} />}
 
-				{isSettingsOpen && settings != null ? (
-					<SettingsPanel settings={settings} onDone={closeSettings} />
-				) : (
-					<>
-						{state.request !== '' && state.phase !== 'input' && state.phase !== 'starting' && <div className="context">{state.request}</div>}
-
-						{(state.phase === 'input' || state.phase === 'replied' || state.phase === 'error') && state.text !== '' && (
-							<div className={`reply ${state.phase === 'error' ? 'is-error' : ''}`}>{state.text}</div>
-						)}
-
-						{state.voice === 'listening' && <div className="activity">Release to send</div>}
-						{state.notice !== '' && <div className="activity">{state.notice}</div>}
-						{isBusy && state.notice === '' && <div className="activity">{state.activity}</div>}
-
-						{state.phase === 'approval' && state.approval != null && (
-							<div className="approval">
-								<div className="activity">
-									{toolLabel(state.approval.tool)}
-									{state.approval.summary === '' ? '' : `: ${state.approval.summary}`}
-								</div>
-								<div className="buttons">
-									<button onClick={() => answer(false)}>Deny</button>
-									<button className="primary" onClick={() => answer(true)} autoFocus>
-										Allow
+					<div className="content">
+						<div className="header">
+							<span className={`status ${isShimmering ? 'shine' : ''}`}>{title}</span>
+							{isBusy && !isSettingsOpen && (
+								<span className="meta">
+									{state.steps > 0 ? `${state.steps} step${state.steps === 1 ? '' : 's'} · ` : ''}
+									{elapsed}
+								</span>
+							)}
+							<span className="hints">
+								{!isSettingsOpen && state.voice === 'listening' && <span className="meta">Release to send</span>}
+								{!isSettingsOpen && state.voice !== 'listening' && (isBusy || state.isSpeaking) && (
+									<span className="meta">
+										<kbd>Esc</kbd> to stop
+									</span>
+								)}
+								{canCopy && (
+									<button className="icon" onClick={() => void navigator.clipboard.writeText(state.text)} aria-label="Copy reply" title="Copy reply">
+										<CopyIcon />
 									</button>
-								</div>
-							</div>
-						)}
+								)}
+								<button className="icon" onClick={isSettingsOpen ? closeSettings : openSettings} aria-label="Voice settings" title="Voice settings">
+									<GearIcon />
+								</button>
+								<button className="icon" onClick={hide} aria-label="Hide" title="Hide">
+									<CloseIcon />
+								</button>
+							</span>
+						</div>
 
-						{state.phase !== 'approval' && state.phase !== 'starting' && (
-							<form
-								className="ask"
-								onSubmit={(e) => {
-									e.preventDefault()
-									void submit()
-								}}
-							>
-								<input
-									ref={inputRef}
-									value={draft}
-									onChange={(e) => setDraft(e.target.value)}
-									placeholder={isBusy ? 'Add to the request, or Esc to stop' : 'Hold the hotkey to talk, or type and press Enter'}
-									autoFocus
-									spellCheck={false}
-								/>
-							</form>
+						{isSettingsOpen && settings != null ? (
+							<SettingsPanel settings={settings} onDone={closeSettings} />
+						) : (
+							<>
+								{state.request !== '' && state.phase !== 'input' && state.phase !== 'starting' && <div className="context">{state.request}</div>}
+
+								{(state.phase === 'input' || state.phase === 'replied' || state.phase === 'error') && state.text !== '' && (
+									<div className={`reply ${state.phase === 'error' ? 'is-error' : ''}`}>{state.text}</div>
+								)}
+
+								{state.voice === 'listening' && <div className="reply is-prompt">Go ahead, I'm listening</div>}
+								{state.notice !== '' && <div className="activity">{state.notice}</div>}
+								{isBusy && state.notice === '' && <div className="activity shine-muted">{state.activity}</div>}
+
+								{state.phase === 'approval' && state.approval != null && (
+									<div className="approval">
+										<div className="activity">
+											{toolLabel(state.approval.tool)}
+											{state.approval.summary === '' ? '' : `: ${state.approval.summary}`}
+										</div>
+										<div className="buttons">
+											<button onClick={() => answer(false)}>Deny</button>
+											<button className="primary" onClick={() => answer(true)} autoFocus>
+												Allow
+											</button>
+										</div>
+									</div>
+								)}
+
+								{state.phase !== 'approval' && state.phase !== 'starting' && state.voice !== 'listening' && (
+									<form
+										className="ask"
+										onSubmit={(e) => {
+											e.preventDefault()
+											void submit()
+										}}
+									>
+										<input
+											ref={inputRef}
+											value={draft}
+											onChange={(e) => setDraft(e.target.value)}
+											placeholder={isBusy ? 'Add to the request, or Esc to stop' : 'Hold the hotkey to talk, or type and press Enter'}
+											autoFocus
+											spellCheck={false}
+										/>
+									</form>
+								)}
+							</>
 						)}
-					</>
-				)}
+					</div>
+				</div>
 			</div>
 		</div>
 	)
 }
+
+type OrbMode = 'listening' | 'busy' | 'speaking' | 'error' | 'done' | 'idle'
+
+/** How much each of the five bars moves with the voice level while Bol speaks (the middle one most). */
+const BAR_WEIGHTS = [0.55, 0.85, 1, 0.8, 0.6]
+
+/** The round voice orb on the left of the bar: a five-bar waveform in the brand gradient, a spinner, or an icon. */
+function Orb({ mode, level }: { mode: OrbMode; level: number }) {
+	return (
+		<div className={`orb orb-${mode}`} aria-hidden>
+			{mode === 'busy' ? (
+				<span className="spinner" />
+			) : mode === 'done' ? (
+				<CheckIcon />
+			) : mode === 'error' ? (
+				<AlertIcon />
+			) : (
+				<span className={`wave wave-${mode}`}>
+					{BAR_WEIGHTS.map((weight, i) => (
+						<span
+							key={i}
+							style={mode === 'speaking' ? { transform: `scaleY(${Math.min(1, 0.25 + level * 1.6 * weight)})` } : undefined}
+						/>
+					))}
+				</span>
+			)}
+		</div>
+	)
+}
+
+function Icon({ children, size = 14 }: { children: ReactNode; size?: number }) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+			{children}
+		</svg>
+	)
+}
+
+const CopyIcon = () => (
+	<Icon>
+		<rect x="9" y="9" width="11" height="11" rx="2" />
+		<path d="M5 15V6a2 2 0 0 1 2-2h9" />
+	</Icon>
+)
+const CloseIcon = () => (
+	<Icon>
+		<path d="M6 6l12 12M18 6 6 18" />
+	</Icon>
+)
+const GearIcon = () => (
+	<Icon>
+		<circle cx="12" cy="12" r="3" />
+		<path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+	</Icon>
+)
+const CheckIcon = () => (
+	<Icon size={18}>
+		<path d="M5 12.5 10 17l9-10" />
+	</Icon>
+)
+const AlertIcon = () => (
+	<Icon size={18}>
+		<path d="M12 8v5M12 16.5v.01" />
+		<circle cx="12" cy="12" r="9" />
+	</Icon>
+)
