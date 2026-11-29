@@ -4,8 +4,8 @@
 import { z } from 'zod'
 
 export const BACKENDS = ['claude-code', 'anthropic', 'openai', 'gemini'] as const
-export const STT_PROVIDERS = ['whisper-local', 'openai', 'deepgram'] as const
-export const TTS_PROVIDERS = ['windows', 'openai', 'elevenlabs', 'google', 'piper', 'kokoro'] as const
+export const STT_PROVIDERS = ['whisper-local', 'gemini', 'openai', 'deepgram'] as const
+export const TTS_PROVIDERS = ['windows', 'gemini', 'openai', 'elevenlabs', 'google', 'piper', 'kokoro'] as const
 
 export const Settings = z.object({
 	/** Electron accelerator for the voice bar. Hold it to talk (see main/voice); a tap opens the bar. */

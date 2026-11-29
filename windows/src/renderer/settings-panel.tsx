@@ -11,7 +11,7 @@ type Voice = { id: string; name: string }
 export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone: () => void }) {
 	const [voices, setVoices] = useState<Voice[]>([])
 	const [voicesError, setVoicesError] = useState('')
-	const [keys, setKeys] = useState<KeyStatus>({ openai: false, deepgram: false, elevenlabs: false, google: false })
+	const [keys, setKeys] = useState<KeyStatus>({ gemini: false, gemini2: false, openai: false, deepgram: false, elevenlabs: false, google: false })
 	const [drafts, setDrafts] = useState<Partial<Record<KeyName, string>>>({})
 	const [message, setMessage] = useState('')
 	const { stt, tts, voiceName, isSpeaking } = settings.voice
@@ -110,7 +110,7 @@ export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone
 
 			{KEY_NAMES.map((name) => (
 				<div key={name} className={`keyrow ${needed.has(name) ? 'is-needed' : ''}`}>
-					<span className="keyname">{KEY_LABELS[name]} key</span>
+					<span className="keyname">{KEY_LABELS[name]}</span>
 					<input
 						type="password"
 						value={drafts[name] ?? ''}

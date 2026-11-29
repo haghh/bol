@@ -4,16 +4,24 @@
 import type { SttProviderId, TtsProviderId } from './voice'
 
 /** API keys Bol can hold. Values never travel to the renderer, only whether one is set. */
-export const KEY_NAMES = ['openai', 'deepgram', 'elevenlabs', 'google'] as const
+export const KEY_NAMES = ['gemini', 'gemini2', 'openai', 'deepgram', 'elevenlabs', 'google'] as const
 export type KeyName = (typeof KEY_NAMES)[number]
 export type KeyStatus = Record<KeyName, boolean>
 
-export const KEY_LABELS: Record<KeyName, string> = { openai: 'OpenAI', deepgram: 'Deepgram', elevenlabs: 'ElevenLabs', google: 'Google Cloud' }
+export const KEY_LABELS: Record<KeyName, string> = {
+	gemini: 'Gemini key 1',
+	gemini2: 'Gemini key 2',
+	openai: 'OpenAI key',
+	deepgram: 'Deepgram key',
+	elevenlabs: 'ElevenLabs key',
+	google: 'Google Cloud key',
+}
 
 export type ProviderOption<Id extends string> = { id: Id; label: string; key: KeyName | null; hint: string }
 
 export const STT_OPTIONS: ProviderOption<SttProviderId>[] = [
 	{ id: 'whisper-local', label: 'Whisper (local, offline)', key: null, hint: 'Free. Downloads a model on first use.' },
+	{ id: 'gemini', label: 'Gemini', key: 'gemini', hint: 'Uses your Gemini keys, switching to key 2 when key 1 runs out.' },
 	{ id: 'openai', label: 'OpenAI transcription', key: 'openai', hint: 'Needs an OpenAI API key.' },
 	{ id: 'deepgram', label: 'Deepgram', key: 'deepgram', hint: 'Needs a Deepgram API key.' },
 ]
@@ -21,6 +29,7 @@ export const STT_OPTIONS: ProviderOption<SttProviderId>[] = [
 export const TTS_OPTIONS: ProviderOption<TtsProviderId>[] = [
 	{ id: 'windows', label: 'Windows voices', key: null, hint: 'Free, built in, no setup.' },
 	{ id: 'piper', label: 'Piper (local)', key: null, hint: 'Free. Downloads a voice on first use.' },
+	{ id: 'gemini', label: 'Gemini voices', key: 'gemini', hint: 'Uses your Gemini keys, switching to key 2 when key 1 runs out.' },
 	{ id: 'openai', label: 'OpenAI voices', key: 'openai', hint: 'Needs an OpenAI API key.' },
 	{ id: 'elevenlabs', label: 'ElevenLabs', key: 'elevenlabs', hint: 'Needs an ElevenLabs API key.' },
 	{ id: 'google', label: 'Google Cloud voices', key: 'google', hint: 'Needs a Google Cloud API key. 1M characters a month free on Chirp 3 HD.' },

@@ -1,11 +1,14 @@
 // Speech-to-text providers. All run in the main process (keys stay out of the renderer): the bar records,
 // sends the clip over IPC, and gets text back.
 
+import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { experimental_transcribe as transcribe } from 'ai'
 import { randomUUID } from 'node:crypto'
 import { rm, writeFile } from 'node:fs/promises'
 import { cpus, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AudioClip, SpeechToText } from '../../shared/voice'
+import { reportRotation, withKeyRotation } from '../api/key-rotation'
 import { ensureWhisper, type WhisperModel } from './assets'
 import type { Notice } from './download'
 import { noKeyError, VoiceError } from './errors'
@@ -15,6 +18,8 @@ import { cleanTranscript } from './text'
 import { clipToWav } from './wav'
 
 type GetKey = () => Promise<string | null>
+
+export const GEMINI_STT_MODEL = 'gemini-3.5-transcribe'
 
 /** Written like a previous transcript: Whisper copies its spelling, names and punctuation. */
 const WHISPER_PROMPT =
@@ -97,6 +102,37 @@ export function createDeepgramStt({ getKey, fetchFn = fetch }: { getKey: GetKey;
 			const json = (await res.json()) as { results?: { channels?: { alternatives?: { transcript?: unknown }[] }[] } }
 			const transcript = json.results?.channels?.[0]?.alternatives?.[0]?.transcript
 			return typeof transcript === 'string' ? transcript.trim() : ''
+		},
+	}
+}
+
+/** Words Gemini should spell the way the user means them. */
+const GEMINI_VOCABULARY = ['Bol', 'VS Code', 'PowerShell', 'Gmail', 'WhatsApp', 'Spotify', 'YouTube', 'Claude', 'Chrome', 'Outlook', 'Discord', 'Excel']
+
+/** Gemini transcription, on the same Gemini keys as the rest of Bol, switching key when one runs dry. */
+export function createGeminiStt({ getKeys, fetchFn = fetch }: { getKeys: () => Promise<string[]>; fetchFn?: FetchFn }): SpeechToText {
+	return {
+		id: 'gemini',
+		async transcribe(clip, { language, signal }) {
+			const keys = await getKeys()
+			if (keys.length === 0) throw noKeyError({ provider: 'Gemini' })
+			const wav = clipToWav({ clip })
+			const result = await withKeyRotation({
+				ring: 'gemini',
+				count: keys.length,
+				signal,
+				onRotate: (rotation) => reportRotation({ ring: 'gemini', rotation }),
+				run: (i) =>
+					transcribe({
+						model: createGoogleGenerativeAI({ apiKey: keys[i], fetch: fetchFn }).transcription(GEMINI_STT_MODEL),
+						audio: wav,
+						// Retrying the same spent key only delays the switch to the next one.
+						maxRetries: 0,
+						abortSignal: signal,
+						providerOptions: { google: { customVocabulary: GEMINI_VOCABULARY, ...(language != null ? { languageCodes: [language] } : {}) } },
+					}),
+			})
+			return result.text.trim()
 		},
 	}
 }

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isAbortError, toVoiceError, VoiceError } from './errors'
 import { createSpeaker } from './speaker'
-import { createDeepgramStt, createOpenAiStt } from './stt'
+import { createDeepgramStt, createGeminiStt, createOpenAiStt } from './stt'
 import { pcmBytesToWav } from './wav'
-import { createElevenLabsTts, createGoogleTts, createOpenAiTts, type AudioPlayer, type SynthTts } from './tts'
+import { createElevenLabsTts, createGeminiTts, createGoogleTts, createOpenAiTts, type AudioPlayer, type SynthTts } from './tts'
 
 type Call = { url: string; init: RequestInit }
 function fakeFetch(respond: (call: Call) => Response | Promise<Response>) {
@@ -125,6 +125,36 @@ test('Google Cloud TTS: key in a header, default Chirp 3 HD voice, natural voice
 	assert.deepEqual(played[0], wav)
 	await tts.synthesize('hi', { voice: 'en-GB-Neural2-B' })
 	assert.equal((JSON.parse(String(calls[2]?.init.body)) as { voice: { languageCode: string } }).voice.languageCode, 'en-GB')
+})
+
+test('Gemini STT: key 1 out of quota hands over to key 2, keys sent in a header', async () => {
+	const { fn, calls } = fakeFetch((call) => {
+		const key = (call.init.headers as Record<string, string>)['x-goog-api-key']
+		if (key === 'AIza-one') return json({ error: { code: 429, message: 'Resource has been exhausted (e.g. check quota).', status: 'RESOURCE_EXHAUSTED' } }, 429)
+		return json({ steps: [{ content: [{ type: 'text', text: ' open notepad ' }] }] })
+	})
+	const stt = createGeminiStt({ getKeys: async () => ['AIza-one', 'AIza-two'], fetchFn: fn })
+	assert.equal(await stt.transcribe(clip, { language: 'en' }), 'open notepad')
+	assert.equal(calls.length, 2)
+	assert.match(calls[1]?.url ?? '', /generativelanguage\.googleapis\.com.*\/interactions$/)
+	assert.ok(!calls.some((c) => c.url.includes('AIza')))
+	const body = JSON.parse(String(calls[1]?.init.body)) as { model: string; generation_config?: { transcription_config?: { language_codes?: string[] } } }
+	assert.equal(body.model, 'gemini-3.5-transcribe')
+	// Stays on key 2 afterwards.
+	await stt.transcribe(clip, {})
+	assert.equal((calls[2]?.init.headers as Record<string, string>)['x-goog-api-key'], 'AIza-two')
+})
+
+test('Gemini TTS: returns a WAV in the chosen voice', async () => {
+	const pcm = Buffer.from(new Uint8Array(8)).toString('base64')
+	const { fn, calls } = fakeFetch(() => json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: pcm } }] } }] }))
+	const tts = createGeminiTts({ player: silentPlayer, getKeys: async () => ['AIza-solo'], fetchFn: fn })
+	const wav = await tts.synthesize('hello', { voice: 'Puck' })
+	assert.equal(String.fromCharCode(...wav.subarray(0, 4)), 'RIFF')
+	assert.match(calls[0]?.url ?? '', /gemini-3\.8-flash-tts:generateContent$/)
+	assert.match(String(calls[0]?.init.body), /"voiceName":"Puck"/)
+	await tts.synthesize('hello', { voice: 'coral' })
+	assert.match(String(calls[1]?.init.body), /"voiceName":"Kore"/)
 })
 
 function fakeTts({ synth }: { synth: (text: string, signal?: AbortSignal) => Promise<Uint8Array> }): SynthTts {

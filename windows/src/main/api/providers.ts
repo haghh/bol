@@ -3,7 +3,7 @@
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
-import type { LanguageModel } from 'ai'
+import type { LanguageModelV4 } from '@ai-sdk/provider'
 import { KEY_ENV, type KeyProvider } from './secrets'
 
 /** Used when Settings.model is null. Top models, as the original insists on; change them in settings.json. */
@@ -27,7 +27,7 @@ export function makeModel({
 	provider: KeyProvider
 	model: string | null
 	apiKey: string
-}): LanguageModel {
+}): LanguageModelV4 {
 	const id = model ?? DEFAULT_MODELS[provider]
 	switch (provider) {
 		case 'anthropic':

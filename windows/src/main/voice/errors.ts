@@ -31,6 +31,9 @@ export function httpError({ provider, status }: { provider: string; status: numb
 /** Any thrown value to a VoiceError. Never returns raw text from the outside world. */
 export function toVoiceError({ error, provider }: { error: unknown; provider: string }): VoiceError {
 	if (error instanceof VoiceError) return error
+	// An AI SDK call (the Gemini providers) carries the HTTP status.
+	const status = (error as { statusCode?: unknown } | null)?.statusCode
+	if (typeof status === 'number') return httpError({ provider, status })
 	const code = (error as { code?: string; cause?: { code?: string } } | null)?.code ?? (error as { cause?: { code?: string } } | null)?.cause?.code
 	if (error instanceof TypeError || ['ENOTFOUND', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT'].includes(code ?? '')) {
 		return new VoiceError({ kind: 'network', message: `No network connection. Can't reach ${provider}.` })

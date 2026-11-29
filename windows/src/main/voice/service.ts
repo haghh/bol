@@ -10,11 +10,18 @@ import type { Notice } from './download'
 import { isAbortError, toVoiceError, VoiceError } from './errors'
 import type { FetchFn } from './http'
 import { createSpeaker, type Speaker } from './speaker'
-import { createDeepgramStt, createOpenAiStt, createWhisperLocalStt } from './stt'
-import { createElevenLabsTts, createGoogleTts, createOpenAiTts, createPiperTts, createWindowsTts, type AudioPlayer, type SynthTts } from './tts'
+import { splitKeys } from '../api/key-rotation'
+import { createDeepgramStt, createGeminiStt, createOpenAiStt, createWhisperLocalStt } from './stt'
+import { createElevenLabsTts, createGeminiTts, createGoogleTts, createOpenAiTts, createPiperTts, createWindowsTts, type AudioPlayer, type SynthTts } from './tts'
 import { clipSeconds, isSilent, prepareClip } from './wav'
 
-const PROVIDER_NAMES = { 'whisper-local': 'Whisper', openai: 'OpenAI', deepgram: 'Deepgram', windows: 'Windows', piper: 'Piper', elevenlabs: 'ElevenLabs', google: 'Google Cloud', kokoro: 'Kokoro' }
+/** Gemini key 1 then key 2 (each may also hold several, comma-separated), in the order to try them. */
+export async function geminiKeys({ secrets }: { secrets: SecretStore }): Promise<string[]> {
+	const [first, second] = await Promise.all([secrets.get({ name: 'gemini' }), secrets.get({ name: 'gemini2' })])
+	return [...new Set([...splitKeys({ text: first ?? '' }), ...splitKeys({ text: second ?? '' })])]
+}
+
+const PROVIDER_NAMES = { 'whisper-local': 'Whisper', gemini: 'Gemini', openai: 'OpenAI', deepgram: 'Deepgram', windows: 'Windows', piper: 'Piper', elevenlabs: 'ElevenLabs', google: 'Google Cloud', kokoro: 'Kokoro' }
 
 export type VoiceService = {
 	/** Text from one push-to-talk clip; '' when nothing was said. Throws VoiceError. */
@@ -43,12 +50,15 @@ export function createVoiceService({
 	fetchFn?: FetchFn
 }): VoiceService {
 	const getKey = (name: KeyName) => () => secrets.get({ name })
+	const getGeminiKeys = () => geminiKeys({ secrets })
 
 	function stt(): SpeechToText {
 		const id = getSettings().voice.stt
 		switch (id) {
 			case 'whisper-local':
 				return createWhisperLocalStt({ root, getModel: () => getSettings().whisperModel, notice, fetchFn })
+			case 'gemini':
+				return createGeminiStt({ getKeys: getGeminiKeys, fetchFn })
 			case 'openai':
 				return createOpenAiStt({ getKey: getKey('openai'), fetchFn })
 			case 'deepgram':
@@ -60,6 +70,8 @@ export function createVoiceService({
 		switch (provider) {
 			case 'windows':
 				return createWindowsTts({ player })
+			case 'gemini':
+				return createGeminiTts({ player, getKeys: getGeminiKeys, fetchFn })
 			case 'openai':
 				return createOpenAiTts({ player, getKey: getKey('openai'), fetchFn })
 			case 'elevenlabs':

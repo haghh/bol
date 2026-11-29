@@ -28,7 +28,7 @@ const output = new Writable({
 	},
 })
 const rl = createInterface({ input: process.stdin, output, terminal: true })
-process.stdout.write(`Paste your ${provider} API key and press Enter: `)
+process.stdout.write(`Paste your ${provider} API key (several? separate them with commas) and press Enter: `)
 isMuted = true
 rl.question('', async (key) => {
 	isMuted = false

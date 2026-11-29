@@ -9,11 +9,13 @@ import type { AudioClip } from '../../shared/voice'
 import { KEY_NAMES, type KeyName, type SimpleReply, type TranscribeReply, type VoiceEvent, type VoicesReply } from '../../shared/voice-ipc'
 import { BOL_DIR } from '../brain/constants'
 import { log, onEvent } from '../brain/protocol'
+import { splitKeys } from '../api/key-rotation'
+import { setAppKeySource } from '../api/secrets'
 import { createSecretStore } from '../secrets'
 import { toVoiceError, VoiceError } from './errors'
 import { parseHotkey } from './hotkey'
 import { startPushToTalkHook, type PushToTalkHook } from './hotkey-host'
-import { createVoiceService } from './service'
+import { createVoiceService, geminiKeys } from './service'
 import type { AudioPlayer } from './tts'
 
 /** A press shorter than this is a tap: it toggles the bar like the old shortcut did, instead of recording. */
@@ -48,6 +50,12 @@ export function setupVoice(shell: VoiceShell): VoiceSetup {
 			encrypt: (text) => safeStorage.encryptString(text),
 			decrypt: (data) => safeStorage.decryptString(data),
 		},
+	})
+	// The keys pasted in the gear menu also drive the API-key engines (Gemini with its key rotation, OpenAI).
+	setAppKeySource(async ({ provider }) => {
+		if (provider === 'gemini') return geminiKeys({ secrets })
+		if (provider === 'openai') return splitKeys({ text: (await secrets.get({ name: 'openai' })) ?? '' })
+		return []
 	})
 
 	const sendToBar = (event: VoiceEvent) => {

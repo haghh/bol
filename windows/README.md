@@ -80,6 +80,7 @@ Click the gear in the bar to pick providers and enter API keys. The defaults nee
 | Hearing (speech-to-text) | Setup |
 | --- | --- |
 | **Whisper, local** (default) | Nothing to do. On first use Bol downloads [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (9 MB) and the `base` model (142 MB) into `~\.bol\voice`, checks their SHA-256, and then works offline. Pick `tiny` (75 MB, fastest) or `small` (466 MB, most accurate) in the gear menu. To use your own files, put `whisper-cli.exe` and its DLLs under `~\.bol\voice\whisper\b5454\Release` and the model at `~\.bol\voice\whisper\models\ggml-base.bin`. |
+| **Gemini** | Paste up to two keys from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) under *Gemini key 1* and *Gemini key 2*. Uses `gemini-3.5-transcribe`. When a key runs out of credit or quota, Bol switches to the next and loops back to the first (see [Backends](#backends)). |
 | **OpenAI transcription** | Create a key at [platform.openai.com/api-keys](https://platform.openai.com/api-keys), paste it in the gear menu under *OpenAI key*. Uses `gpt-4o-mini-transcribe`. |
 | **Deepgram** | Create a key at [console.deepgram.com](https://console.deepgram.com), paste it under *Deepgram key*. Uses `nova-3`. |
 
@@ -87,6 +88,7 @@ Click the gear in the bar to pick providers and enter API keys. The defaults nee
 | --- | --- |
 | **Windows voices** (default) | Nothing to do. Uses the voices installed in Windows (SAPI). Add more under Settings > Time & language > Speech. |
 | **Piper, local** | Nothing to do. On first use Bol downloads [Piper](https://github.com/rhasspy/piper) (22 MB) and the `en_US-lessac-medium` voice (63 MB), then works offline. Other voices: download a `.onnx` and its `.onnx.json` from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) into `~\.bol\voice\piper\voices`; they appear in the *Voice* list. |
+| **Gemini voices** | The same Gemini keys, with the same switching. Uses `gemini-3.8-flash-tts`; pick from Gemini's 30 voices (Kore by default). |
 | **OpenAI voices** | Same OpenAI key as above. Uses `gpt-4o-mini-tts`. |
 | **ElevenLabs** | Create a key at [elevenlabs.io/app/settings/api-keys](https://elevenlabs.io/app/settings/api-keys), paste it under *ElevenLabs key*. Your voices appear in the *Voice* list. |
 | **Google Cloud voices** | In the [Google Cloud console](https://console.cloud.google.com), enable the *Cloud Text-to-Speech API* for a project with billing on, create an API key under *APIs & Services > Credentials* (restrict it to that API), and paste it under *Google Cloud key*. Defaults to the Chirp 3 HD voice *Kore*; the *Voice* list shows Chirp 3 HD, Neural2, WaveNet and Standard voices for your *Language* (English when unset). Free each month: 1M characters on Chirp 3 HD and Neural2, 4M on WaveNet and Standard. |
@@ -136,7 +138,12 @@ npm run set-key -- anthropic     # or openai, gemini; paste the key when asked
 ```
 
 An environment variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`) works too
-and takes precedence. Other subscriptions will only ever come in through their vendor's official CLI login.
+and takes precedence. The Gemini and OpenAI keys pasted in the voice bar's gear menu are used as well.
+
+**Several keys.** Give more than one key (comma-separated in `set-key` or the environment variable, or *Gemini
+key 1* and *Gemini key 2* in the gear menu) and Bol uses them in turn: when the key in use is out of credit,
+over quota or refused, the same call is retried at once with the next key, wrapping round to the first. Each
+switch is written to the action log (`api-key-rotated`, with key positions, never the keys). Other subscriptions will only ever come in through their vendor's official CLI login.
 
 ## Safety
 

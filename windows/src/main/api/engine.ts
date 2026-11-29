@@ -28,7 +28,8 @@ import { summarizeTool } from '../brain/session'
 import { exhaustiveGuard } from '../brain/utils'
 import type { Engine } from '../engine'
 import { DEFAULT_MODELS, makeModel, missingKeyMessage } from './providers'
-import { getApiKey, type KeyProvider } from './secrets'
+import { reportRotation, rotatingModel } from './key-rotation'
+import { getApiKeys, type KeyProvider } from './secrets'
 import { connectMcpServers, makeTools, type McpConnection, type ToolContext } from './tools'
 
 /** A long job still ends: the model gets this many steps (model calls) per request. */
@@ -73,10 +74,11 @@ export function dropOldImages({ messages }: { messages: ModelMessage[] }): Model
 
 /** A failure the user can act on, in one spoken sentence. */
 function describeError({ error, provider }: { error: unknown; provider: KeyProvider }): string {
-	const e = error as { statusCode?: number; message?: string }
+	// After its own retries the SDK wraps the failure; the status is on the last attempt's error.
+	const e = ((error as { lastError?: unknown })?.lastError ?? error) as { statusCode?: number; message?: string }
 	const status = e?.statusCode
 	if (status === 401 || status === 403) return `${providerLabel(provider)} rejected the API key. Check it and try again.`
-	if (status === 429) return `${providerLabel(provider)} says we're over the rate limit or out of credit. Try again shortly.`
+	if (status === 429) return `${providerLabel(provider)} says every key is over its rate limit or out of credit. Try again shortly, or add another key.`
 	if (status === 404) return `${providerLabel(provider)} doesn't know that model. Check the model in settings.`
 	if (status != null && status >= 500) return `${providerLabel(provider)} is having trouble right now. Try again in a moment.`
 	return `Sorry, the request failed: ${(e?.message ?? String(error)).slice(0, 200)}`
@@ -116,11 +118,20 @@ export const createApiEngine = ({
 		summarize: summarizeTool,
 	}
 
+	/** The keys the current model was built with: keys pasted in the gear menu take effect on the next request. */
+	let modelKeys = ''
 	async function ensureModel(): Promise<LanguageModel | null> {
-		if (model != null) return model
-		const apiKey = await getApiKey({ provider })
-		if (apiKey == null) return null
-		model = makeModel({ provider, model: settings.model, apiKey })
+		if (languageModel != null) return languageModel
+		const keys = await getApiKeys({ provider })
+		if (keys.length === 0) return null
+		if (model != null && keys.join('\n') === modelKeys) return model
+		modelKeys = keys.join('\n')
+		// With several keys, a spent one hands over to the next (see key-rotation.ts).
+		model = rotatingModel({
+			ring: provider,
+			models: keys.map((apiKey) => makeModel({ provider, model: settings.model, apiKey })),
+			onRotate: (rotation) => reportRotation({ ring: provider, rotation }),
+		})
 		return model
 	}
 
@@ -261,7 +272,7 @@ export const createApiEngine = ({
 			await Promise.all([API_THREADS_DIR, WORKSPACE_DIR, BACKUPS_DIR].map((dir) => mkdir(dir, { recursive: true })))
 			thread = await resumeThread()
 			log({ msg: `${provider} engine, model ${settings.model ?? DEFAULT_MODELS[provider]}, thread ${thread.id}` })
-			if (languageModel == null && (await getApiKey({ provider })) == null) log({ msg: missingKeyMessage({ provider }) })
+			if (languageModel == null && (await getApiKeys({ provider })).length === 0) log({ msg: missingKeyMessage({ provider }) })
 			await connectMcp()
 			stopWatching = watchCustomServers({ onChange: () => void connectMcp() })
 			emit({ type: 'ready', backend: engine.name })

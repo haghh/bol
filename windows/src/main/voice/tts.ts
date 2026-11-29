@@ -2,11 +2,14 @@
 // contract in shared/voice.ts asks for, is synthesize + play. Keeping the two apart lets the speaker
 // synthesise sentence 2 while sentence 1 is playing.
 
+import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { experimental_generateSpeech as generateSpeech } from 'ai'
 import { randomUUID } from 'node:crypto'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TextToSpeech, TtsProviderId } from '../../shared/voice'
+import { reportRotation, withKeyRotation } from '../api/key-rotation'
 import { ensurePiper, PIPER_DEFAULT_VOICE, piperVoicesDir } from './assets'
 import { listFiles, type Notice } from './download'
 import { noKeyError, VoiceError } from './errors'
@@ -258,6 +261,43 @@ export function createGoogleTts({
 			// LINEAR16 comes with a WAV header; wrap it ourselves if one ever doesn't.
 			const isWav = audio.byteLength >= 4 && String.fromCharCode(...audio.subarray(0, 4)) === 'RIFF'
 			return isWav ? audio : pcmBytesToWav({ bytes: audio, sampleRate: GOOGLE_PCM_RATE })
+		},
+	})
+}
+
+export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-tts'
+/** Gemini's prebuilt voices; Kore is the default. */
+export const GEMINI_VOICES = [
+	'Kore', 'Puck', 'Charon', 'Fenrir', 'Leda', 'Orus', 'Aoede', 'Zephyr', 'Callirrhoe', 'Autonoe', 'Enceladus', 'Iapetus', 'Umbriel',
+	'Algieba', 'Despina', 'Erinome', 'Algenib', 'Rasalgethi', 'Laomedeia', 'Achernar', 'Alnilam', 'Schedar', 'Gacrux', 'Pulcherrima',
+	'Achird', 'Zubenelgenubi', 'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat',
+]
+
+/** Gemini's own text-to-speech, on the same Gemini keys, switching key when one runs dry. */
+export function createGeminiTts({ player, getKeys, fetchFn = fetch }: { player: AudioPlayer; getKeys: () => Promise<string[]>; fetchFn?: FetchFn }): SynthTts {
+	return makeTts({
+		id: 'gemini',
+		player,
+		listVoices: async () => GEMINI_VOICES.map((v) => ({ id: v, name: v })),
+		async synthesize(text, { voice, signal }) {
+			const keys = await getKeys()
+			if (keys.length === 0) throw noKeyError({ provider: 'Gemini' })
+			const result = await withKeyRotation({
+				ring: 'gemini',
+				count: keys.length,
+				signal,
+				onRotate: (rotation) => reportRotation({ ring: 'gemini', rotation }),
+				run: (i) =>
+					generateSpeech({
+						model: createGoogleGenerativeAI({ apiKey: keys[i], fetch: fetchFn }).speech(GEMINI_TTS_MODEL),
+						text,
+						voice: voice != null && GEMINI_VOICES.includes(voice) ? voice : GEMINI_VOICES[0],
+						outputFormat: 'wav',
+						maxRetries: 0,
+						abortSignal: signal,
+					}),
+			})
+			return result.audio.uint8Array
 		},
 	})
 }
