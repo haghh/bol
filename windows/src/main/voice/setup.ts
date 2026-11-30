@@ -95,7 +95,10 @@ export function setupVoice(shell: VoiceShell): VoiceSetup {
 				if (timing.answeredAt > 0) {
 					const now = Date.now()
 					const thinking = timing.heardAt > 0 ? `thinking ${((timing.answeredAt - timing.heardAt) / 1000).toFixed(1)} s, ` : ''
-					log({ msg: `timing: ${thinking}voice ${((now - timing.answeredAt) / 1000).toFixed(1)} s to the first sound` })
+					const line = `${thinking}voice ${((now - timing.answeredAt) / 1000).toFixed(1)} s to the first sound`
+					log({ msg: `timing: ${line}` })
+					// Shown under the reply too, so the split is visible without digging in the log.
+					sendToBar({ type: 'notice', text: line.charAt(0).toUpperCase() + line.slice(1) })
 					timing.heardAt = 0
 					timing.answeredAt = 0
 				}

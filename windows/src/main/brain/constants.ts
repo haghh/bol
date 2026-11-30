@@ -23,6 +23,11 @@ export const WORKSPACE_DIR = join(BOL_DIR, 'workspace')
 export const CLAUDE_DIR = join(homedir(), '.claude')
 export const CLAUDE_PROJECTS_DIR = join(CLAUDE_DIR, 'projects')
 /** A conversation idle this long is left behind: the next request starts a new one (it can still be continued from Threads). */
+/**
+ * Claude Code's model when Settings has none. Sonnet, not Claude Code's own default (Opus): a spoken assistant
+ * lives or dies by how soon it answers. Speed in the gear menu picks Opus or Haiku instead.
+ */
+export const DEFAULT_CLAUDE_MODEL = 'sonnet'
 export const IDLE_CONVERSATION_MS = 24 * 60 * 60 * 1000
 // Instructions appended to the system prompt. Editable by the user; the built-in default is written next to it.
 export const PROMPT_FILE = join(BOL_DIR, 'system_prompt.md')

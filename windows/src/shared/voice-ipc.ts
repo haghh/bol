@@ -34,8 +34,8 @@ export const BACKEND_OPTIONS: ProviderOption<Settings['backend']>[] = [
 /** Quicker models per brain, for the gear menu's Speed choice; null is the brain's default (its best model). */
 export const SPEED_OPTIONS: Partial<Record<Settings['backend'], { model: string | null; label: string }[]>> = {
 	'claude-code': [
-		{ model: null, label: 'Best (Claude Code default)' },
-		{ model: 'sonnet', label: 'Faster (Sonnet)' },
+		{ model: 'opus', label: 'Smartest (Opus, slower)' },
+		{ model: null, label: 'Balanced (Sonnet)' },
 		{ model: 'haiku', label: 'Fastest (Haiku)' },
 	],
 	gemini: [

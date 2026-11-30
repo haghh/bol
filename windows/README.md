@@ -120,7 +120,7 @@ The gear menu also holds the keys: Gemini key 1 and 2, NVIDIA, Anthropic and Ope
 
 | Backend       | Signs in with                      | Default model        | Tools |
 | ------------- | ---------------------------------- | -------------------- | ----- |
-| `claude-code` | your Claude subscription, through the Claude Code you installed | Claude Code's default | everything Claude Code has, plus Bol's control tools, tasks, skills and memory |
+| `claude-code` | your Claude subscription, through the Claude Code you installed | `sonnet` (Speed in the gear menu: Opus or Haiku) | everything Claude Code has, plus Bol's control tools, tasks, skills and memory |
 | `anthropic`   | an Anthropic API key               | `claude-opus-5-5`    | the minimal set below |
 | `openai`      | an OpenAI API key                  | `gpt-5.6`            | the minimal set below |
 | `gemini`      | a Google AI Studio API key         | `gemini-pro-latest`  | the minimal set below |
