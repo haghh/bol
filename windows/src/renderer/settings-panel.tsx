@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { Settings } from '../shared/settings'
-import { listMics, micErrorMessage, testMic } from './audio-capture'
+import { listMics, micErrorMessage, testMic, watchMics } from './audio-capture'
 import { BACKEND_OPTIONS, KEY_LABELS, KEY_NAMES, STT_OPTIONS, TTS_OPTIONS, type KeyName, type KeyStatus } from '../shared/voice-ipc'
 
 type Voice = { id: string; name: string }
@@ -18,9 +18,13 @@ export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone
 	const { stt, tts, voiceName, isSpeaking, micDeviceId } = settings.voice
 	const [mics, setMics] = useState<{ id: string; name: string }[]>([])
 	const [micTest, setMicTest] = useState<{ level: number; result: string } | null>(null)
+	// The list is read live: AirPods and other Bluetooth mics come and go as they connect.
 	useEffect(() => {
-		void listMics().then(setMics, () => setMics([]))
+		const refresh = () => void listMics().then(setMics, () => setMics([]))
+		refresh()
+		return watchMics(refresh)
 	}, [])
+	const isMicMissing = micDeviceId != null && mics.length > 0 && !mics.some((m) => m.id === micDeviceId)
 
 	async function runMicTest() {
 		setMicTest({ level: 0, result: 'Say something…' })
@@ -91,6 +95,7 @@ export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone
 					))}
 				</select>
 			</label>
+			{isMicMissing && <div className="hint">That microphone isn't connected right now, so Bol uses the Windows default.</div>}
 			<div className="mictest">
 				<button disabled={micTest?.result === 'Say something…'} onClick={() => void runMicTest()}>
 					Test microphone

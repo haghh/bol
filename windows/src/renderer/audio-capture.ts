@@ -41,12 +41,25 @@ export async function openMic({ deviceId }: { deviceId: string | null }): Promis
 	return navigator.mediaDevices.getUserMedia({ audio })
 }
 
-/** The microphones Windows offers. Names only show once the mic has been allowed. */
+/**
+ * The microphones Windows offers right now. Names only show once the mic has been allowed. Bluetooth headsets
+ * (AirPods and the like) show up as a "Hands-Free" input only while connected for calls, and Windows often
+ * makes them the communications device rather than the default, so that entry is offered too.
+ */
 export async function listMics(): Promise<{ id: string; name: string }[]> {
-	const devices = await navigator.mediaDevices.enumerateDevices()
-	return devices
-		.filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications')
-		.map((d, i) => ({ id: d.deviceId, name: d.label !== '' ? d.label : `Microphone ${i + 1}` }))
+	const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput')
+	const named = (d: MediaDeviceInfo, i: number) => (d.label !== '' ? d.label : `Microphone ${i + 1}`)
+	const comms = devices.find((d) => d.deviceId === 'communications')
+	return [
+		...(comms != null ? [{ id: 'communications', name: `Windows call mic (${named(comms, 0).replace(/^Communications - /, '')})` }] : []),
+		...devices.filter((d) => d.deviceId !== 'default' && d.deviceId !== 'communications').map((d, i) => ({ id: d.deviceId, name: named(d, i) })),
+	]
+}
+
+/** Calls `onChange` when a microphone is plugged in, paired or removed. Returns a function that stops it. */
+export function watchMics(onChange: () => void): () => void {
+	navigator.mediaDevices.addEventListener('devicechange', onChange)
+	return () => navigator.mediaDevices.removeEventListener('devicechange', onChange)
 }
 
 /** Listens for `ms` and reports the level (0 to 1) as it goes; resolves with the loudest level heard. */
