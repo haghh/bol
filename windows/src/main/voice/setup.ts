@@ -66,6 +66,9 @@ export function setupVoice(shell: VoiceShell): VoiceSetup {
 		sendToBar({ type: 'error', text: error.message })
 	}
 
+	// --- Where the wait goes: from the words being transcribed, to the brain's answer, to the first sound.
+	const timing = { heardAt: 0, answeredAt: 0 }
+
 	// --- Playback happens in the bar window (Web Audio); this is the main-process side of it.
 	let nextPlayId = 0
 	const plays = new Map<number, { resolve: () => void; reject: (e: Error) => void }>()
@@ -89,6 +92,13 @@ export function setupVoice(shell: VoiceShell): VoiceSetup {
 						plays.get(id)?.resolve()
 					}
 				})
+				if (timing.answeredAt > 0) {
+					const now = Date.now()
+					const thinking = timing.heardAt > 0 ? `thinking ${((timing.answeredAt - timing.heardAt) / 1000).toFixed(1)} s, ` : ''
+					log({ msg: `timing: ${thinking}voice ${((now - timing.answeredAt) / 1000).toFixed(1)} s to the first sound` })
+					timing.heardAt = 0
+					timing.answeredAt = 0
+				}
 				sendToBar({ type: 'play', id, wav })
 			}),
 	}
@@ -113,6 +123,7 @@ export function setupVoice(shell: VoiceShell): VoiceSetup {
 	const offEvents = onEvent((event: BrainEvent) => {
 		if (event.type !== 'result' || event.isError || event.isInterrupted === true) return
 		if (!shell.getSettings().voice.isSpeaking) return
+		timing.answeredAt = Date.now()
 		void voice.speaker.speak({ text: event.text })
 	})
 
@@ -125,7 +136,9 @@ export function setupVoice(shell: VoiceShell): VoiceSetup {
 		const c = clip as Partial<AudioClip> | null
 		if (!(c?.pcm16 instanceof Int16Array) || typeof c.sampleRate !== 'number' || c.pcm16.length > MAX_CLIP_SAMPLES) return { ok: false, error: "That recording couldn't be read." }
 		try {
-			return { ok: true, text: await voice.transcribe({ clip: { pcm16: c.pcm16, sampleRate: c.sampleRate } }) }
+			const text = await voice.transcribe({ clip: { pcm16: c.pcm16, sampleRate: c.sampleRate } })
+			timing.heardAt = Date.now()
+			return { ok: true, text }
 		} catch (err) {
 			const error = toVoiceError({ error: err, provider: 'Voice' })
 			log({ msg: `voice: transcribe: ${error.kind}: ${error.message}` })
@@ -155,10 +168,13 @@ export function setupVoice(shell: VoiceShell): VoiceSetup {
 	})
 	ipcMain.handle('voice:saveSettings', async (e, patch: unknown): Promise<SimpleReply> => {
 		if (!isFromBar(e) || patch == null || typeof patch !== 'object') return { ok: false, error: 'Not allowed.' }
-		const { voice: voicePatch, language, whisperModel, backend } = patch as Partial<Settings>
+		const { voice: voicePatch, language, whisperModel, backend, model } = patch as Partial<Settings>
 		const current = shell.getSettings()
-		// Only the voice settings and the backend can be changed from the bar; parseSettings drops anything invalid.
-		const next = parseSettings({ ...current, backend: backend ?? current.backend, language: language === undefined ? current.language : language, whisperModel: whisperModel ?? current.whisperModel, voice: { ...current.voice, ...voicePatch } })
+		// Only the voice settings, the backend and its model can be changed from the bar; parseSettings drops anything invalid.
+		// A new brain starts on its own default model: model names don't carry over between brains.
+		const nextBackend = backend ?? current.backend
+		const nextModel = model !== undefined ? model : nextBackend !== current.backend ? null : current.model
+		const next = parseSettings({ ...current, backend: nextBackend, model: nextModel, language: language === undefined ? current.language : language, whisperModel: whisperModel ?? current.whisperModel, voice: { ...current.voice, ...voicePatch } })
 		try {
 			await shell.applySettings(next)
 			return { ok: true }

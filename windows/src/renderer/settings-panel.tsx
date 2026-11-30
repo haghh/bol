@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Settings } from '../shared/settings'
 import { listMics, micErrorMessage, testMic, watchMics } from './audio-capture'
-import { BACKEND_OPTIONS, KEY_LABELS, KEY_NAMES, STT_OPTIONS, TTS_OPTIONS, type KeyName, type KeyStatus } from '../shared/voice-ipc'
+import { BACKEND_OPTIONS, KEY_LABELS, SPEED_OPTIONS, KEY_NAMES, STT_OPTIONS, TTS_OPTIONS, type KeyName, type KeyStatus } from '../shared/voice-ipc'
 
 type Voice = { id: string; name: string }
 
@@ -55,7 +55,7 @@ export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone
 		}
 	}, [tts, keys])
 
-	async function save(patch: Partial<Pick<Settings, 'voice' | 'language' | 'whisperModel' | 'backend'>>) {
+	async function save(patch: Partial<Pick<Settings, 'voice' | 'language' | 'whisperModel' | 'backend' | 'model'>>) {
 		const reply = await window.bol.voice.saveSettings(patch)
 		setMessage(reply.ok ? '' : reply.error)
 	}
@@ -69,6 +69,7 @@ export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone
 	}
 
 	const backend = BACKEND_OPTIONS.find((o) => o.id === settings.backend)
+	const speeds = SPEED_OPTIONS[settings.backend]
 	const needed = new Set<KeyName>([backend?.key, STT_OPTIONS.find((o) => o.id === stt)?.key, TTS_OPTIONS.find((o) => o.id === tts)?.key].filter((k): k is KeyName => k != null))
 
 	return (
@@ -84,6 +85,19 @@ export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone
 				</select>
 			</label>
 			{backend != null && backend.key != null && <div className="hint">{backend.hint}</div>}
+			{speeds != null && (
+				<label>
+					Speed
+					<select value={settings.model ?? ''} onChange={(e) => void save({ model: e.target.value === '' ? null : e.target.value })}>
+						{speeds.map((o) => (
+							<option key={o.model ?? ''} value={o.model ?? ''}>
+								{o.label}
+							</option>
+						))}
+						{settings.model != null && !speeds.some((o) => o.model === settings.model) && <option value={settings.model}>{settings.model}</option>}
+					</select>
+				</label>
+			)}
 			<label>
 				Microphone
 				<select value={micDeviceId ?? ''} onChange={(e) => void saveVoice({ micDeviceId: e.target.value === '' ? null : e.target.value })}>

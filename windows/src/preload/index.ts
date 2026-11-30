@@ -23,7 +23,7 @@ const voice = {
 	/** Which API keys are set. The keys themselves never come back. */
 	keyStatus: (): Promise<KeyStatus> => ipcRenderer.invoke('voice:keyStatus'),
 	setKey: (name: KeyName, value: string | null): Promise<SimpleReply> => ipcRenderer.invoke('voice:setKey', { name, value }),
-	saveSettings: (patch: Partial<Pick<Settings, 'voice' | 'language' | 'whisperModel' | 'backend'>>): Promise<SimpleReply> => ipcRenderer.invoke('voice:saveSettings', patch),
+	saveSettings: (patch: Partial<Pick<Settings, 'voice' | 'language' | 'whisperModel' | 'backend' | 'model'>>): Promise<SimpleReply> => ipcRenderer.invoke('voice:saveSettings', patch),
 	speakTest: (): Promise<void> => ipcRenderer.invoke('voice:speakTest'),
 	resize: (height: number) => ipcRenderer.send('voice:resize', height),
 	played: (id: number, error?: string) => ipcRenderer.send('voice:played', { id, error }),

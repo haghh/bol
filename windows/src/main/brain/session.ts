@@ -43,7 +43,10 @@ let runtime: Runtime | null = null
 
 /** Called before anything else, and again whenever settings change (new conversations pick them up). */
 export function configureSession(next: Runtime) {
+	const isModelChanged = runtime != null && runtime.settings.model !== next.settings.model
 	runtime = next
+	// A model picked in the gear menu takes effect on the running conversation, not only the next one.
+	if (isModelChanged) foreground?.setModel({ model: next.settings.model })
 }
 
 function getRuntime(): Runtime {
@@ -168,6 +171,10 @@ class Conversation {
 		this.unanswered += 1
 		this.lastInput = [...context, text].join('\n\n')
 		this.input.push({ text: this.lastInput })
+	}
+
+	setModel({ model }: { model: string | null }) {
+		this.query?.setModel(model ?? undefined).catch((e: unknown) => log({ msg: `couldn't switch model: ${e}` }))
 	}
 
 	async interrupt() {

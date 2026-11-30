@@ -31,6 +31,29 @@ export const BACKEND_OPTIONS: ProviderOption<Settings['backend']>[] = [
 	{ id: 'openai', label: 'OpenAI API', key: 'openai', hint: 'Needs an OpenAI API key.' },
 ]
 
+/** Quicker models per brain, for the gear menu's Speed choice; null is the brain's default (its best model). */
+export const SPEED_OPTIONS: Partial<Record<Settings['backend'], { model: string | null; label: string }[]>> = {
+	'claude-code': [
+		{ model: null, label: 'Best (Claude Code default)' },
+		{ model: 'sonnet', label: 'Faster (Sonnet)' },
+		{ model: 'haiku', label: 'Fastest (Haiku)' },
+	],
+	gemini: [
+		{ model: null, label: 'Best (Gemini Pro)' },
+		{ model: 'gemini-flash-latest', label: 'Faster (Gemini Flash)' },
+		{ model: 'gemini-flash-lite-latest', label: 'Fastest (Gemini Flash Lite)' },
+	],
+	anthropic: [
+		{ model: null, label: 'Best (Opus)' },
+		{ model: 'claude-sonnet-5-5', label: 'Faster (Sonnet)' },
+		{ model: 'claude-haiku-5-5', label: 'Fastest (Haiku)' },
+	],
+	nvidia: [
+		{ model: null, label: 'Best (Kimi K3.1 Pro)' },
+		{ model: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Fastest (Nemotron Lightning)' },
+	],
+}
+
 export const STT_OPTIONS: ProviderOption<SttProviderId>[] = [
 	{ id: 'whisper-local', label: 'Whisper (local, offline)', key: null, hint: 'Free. Downloads a model on first use.' },
 	{ id: 'gemini', label: 'Gemini', key: 'gemini', hint: 'Uses your Gemini keys, switching to key 2 when key 1 runs out.' },
