@@ -56,7 +56,7 @@ test('splitForSpeech keeps sentences whole and chunks bounded', () => {
 test('quickStart cuts a long opening at a comma so speech starts sooner', () => {
 	const long = 'Done, I opened Chrome on your Gmail inbox and archived the three newsletters from this morning that you asked about.'
 	const [first, second, third] = quickStart({ chunks: [long, 'Next.'] })
-	assert.ok((first?.length ?? 0) <= 80 && (first?.length ?? 0) > 25, first)
+	assert.ok((first?.length ?? 0) <= 80 && (first?.length ?? 0) > 25, String(first))
 	assert.equal(`${first} ${second}`, long)
 	assert.equal(third, 'Next.')
 	assert.deepEqual(quickStart({ chunks: ['Short reply.'] }), ['Short reply.'])
