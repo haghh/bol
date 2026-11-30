@@ -38,6 +38,13 @@ export function clipSeconds({ clip }: { clip: AudioClip }): number {
 	return clip.pcm16.length / clip.sampleRate
 }
 
+/** The loudest sample, 0 to 32767. */
+export function clipPeak({ clip }: { clip: AudioClip }): number {
+	let peak = 0
+	for (const s of clip.pcm16) peak = Math.max(peak, Math.abs(s))
+	return peak
+}
+
 /** True when nothing audible was recorded (mic muted, wrong device): saves a pointless provider call. */
 export function isSilent({ clip }: { clip: AudioClip }): boolean {
 	let peak = 0

@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { Settings } from '../shared/settings'
+import { listMics, micErrorMessage, testMic } from './audio-capture'
 import { BACKEND_OPTIONS, KEY_LABELS, KEY_NAMES, STT_OPTIONS, TTS_OPTIONS, type KeyName, type KeyStatus } from '../shared/voice-ipc'
 
 type Voice = { id: string; name: string }
@@ -14,7 +15,23 @@ export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone
 	const [keys, setKeys] = useState<KeyStatus>(() => Object.fromEntries(KEY_NAMES.map((n) => [n, false])) as KeyStatus)
 	const [drafts, setDrafts] = useState<Partial<Record<KeyName, string>>>({})
 	const [message, setMessage] = useState('')
-	const { stt, tts, voiceName, isSpeaking } = settings.voice
+	const { stt, tts, voiceName, isSpeaking, micDeviceId } = settings.voice
+	const [mics, setMics] = useState<{ id: string; name: string }[]>([])
+	const [micTest, setMicTest] = useState<{ level: number; result: string } | null>(null)
+	useEffect(() => {
+		void listMics().then(setMics, () => setMics([]))
+	}, [])
+
+	async function runMicTest() {
+		setMicTest({ level: 0, result: 'Say something…' })
+		try {
+			const loudest = await testMic({ deviceId: micDeviceId, ms: 4000, onLevel: (level) => setMicTest((t) => ({ level, result: t?.result ?? '' })) })
+			setMicTest({ level: 0, result: loudest > 0.05 ? 'I can hear you. This microphone works.' : loudest > 0.01 ? 'Very quiet. Speak up, or pick another microphone.' : 'Silence. Pick another microphone, or check it isn’t muted.' })
+			void listMics().then(setMics) // names appear once the mic has been allowed
+		} catch (e) {
+			setMicTest({ level: 0, result: micErrorMessage(e) })
+		}
+	}
 
 	const refreshKeys = useCallback(() => void window.bol.voice.keyStatus().then(setKeys), [])
 	useEffect(refreshKeys, [refreshKeys])
@@ -63,6 +80,26 @@ export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone
 				</select>
 			</label>
 			{backend != null && backend.key != null && <div className="hint">{backend.hint}</div>}
+			<label>
+				Microphone
+				<select value={micDeviceId ?? ''} onChange={(e) => void saveVoice({ micDeviceId: e.target.value === '' ? null : e.target.value })}>
+					<option value="">Windows default</option>
+					{mics.map((m) => (
+						<option key={m.id} value={m.id}>
+							{m.name}
+						</option>
+					))}
+				</select>
+			</label>
+			<div className="mictest">
+				<button disabled={micTest?.result === 'Say something…'} onClick={() => void runMicTest()}>
+					Test microphone
+				</button>
+				<span className="meter">
+					<span style={{ width: `${Math.min(100, Math.round((micTest?.level ?? 0) * 250))}%` }} />
+				</span>
+			</div>
+			{micTest != null && <div className="hint">{micTest.result}</div>}
 			<label>
 				Hearing
 				<select value={stt} onChange={(e) => void saveVoice({ stt: e.target.value as Settings['voice']['stt'] })}>

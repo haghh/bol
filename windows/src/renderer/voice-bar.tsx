@@ -136,6 +136,8 @@ export function VoiceBar() {
 	const [isHovering, setIsHovering] = useState(false)
 	const [isSettingsOpen, setIsSettingsOpen] = useState(false)
 	const [settings, setSettings] = useState<Settings | null>(null)
+	const settingsRef = useRef(settings)
+	settingsRef.current = settings
 	const [level, setLevel] = useState(0)
 	const inputRef = useRef<HTMLInputElement>(null)
 	const stateRef = useRef(state)
@@ -180,7 +182,7 @@ export function VoiceBar() {
 		/** A stop or cancel that arrived while the mic was still opening. */
 		let pending: 'stop' | 'cancel' | null = null
 
-		const recorder = createRecorder({ onLimit: () => void finish() })
+		const recorder = createRecorder({ onLimit: () => void finish(), getDeviceId: () => settingsRef.current?.voice.micDeviceId ?? null })
 		const player = createPlayer({ onLevel: setLevel })
 		recorderRef.current = recorder
 		abandonRef.current = abandon

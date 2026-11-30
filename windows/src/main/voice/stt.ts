@@ -9,6 +9,7 @@ import { cpus, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AudioClip, SpeechToText } from '../../shared/voice'
 import { reportRotation, withKeyRotation } from '../api/key-rotation'
+import { log } from '../brain/protocol'
 import { ensureWhisper, type WhisperModel } from './assets'
 import type { Notice } from './download'
 import { noKeyError, VoiceError } from './errors'
@@ -50,7 +51,10 @@ export function createWhisperLocalStt({
 				// It's English, so it's left out when another language is set, where it would pull the transcript to English.
 				if (language == null || language === 'en') args.push('--prompt', WHISPER_PROMPT)
 				const res = await runProcess({ file: exe, args, signal, timeoutMs: 120_000 })
-				if (res.code !== 0) throw new VoiceError({ kind: 'failed', message: "Whisper couldn't transcribe that." })
+				if (res.code !== 0) {
+					log({ msg: `voice: whisper-cli exited ${res.code}: ${res.stderr.trim().split(/\r?\n/).slice(-3).join(' | ')}` })
+					throw new VoiceError({ kind: 'failed', message: "Whisper couldn't transcribe that. Try Hearing: Gemini in the gear menu." })
+				}
 				return cleanTranscript({ text: res.stdout.toString('utf8') })
 			} finally {
 				await rm(wavPath, { force: true })

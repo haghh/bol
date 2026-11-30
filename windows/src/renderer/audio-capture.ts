@@ -27,7 +27,55 @@ export type Recorder = {
 	cancel: () => void
 }
 
-export function createRecorder({ onLimit }: { onLimit: () => void }): Recorder {
+/** Opens a microphone: the chosen one, or Windows' default if it's gone (unplugged, renamed). */
+export async function openMic({ deviceId }: { deviceId: string | null }): Promise<MediaStream> {
+	const audio = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+	if (deviceId != null) {
+		try {
+			return await navigator.mediaDevices.getUserMedia({ audio: { ...audio, deviceId: { exact: deviceId } } })
+		} catch (e) {
+			const name = e instanceof DOMException ? e.name : ''
+			if (name !== 'OverconstrainedError' && name !== 'NotFoundError') throw e
+		}
+	}
+	return navigator.mediaDevices.getUserMedia({ audio })
+}
+
+/** The microphones Windows offers. Names only show once the mic has been allowed. */
+export async function listMics(): Promise<{ id: string; name: string }[]> {
+	const devices = await navigator.mediaDevices.enumerateDevices()
+	return devices
+		.filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications')
+		.map((d, i) => ({ id: d.deviceId, name: d.label !== '' ? d.label : `Microphone ${i + 1}` }))
+}
+
+/** Listens for `ms` and reports the level (0 to 1) as it goes; resolves with the loudest level heard. */
+export async function testMic({ deviceId, ms, onLevel }: { deviceId: string | null; ms: number; onLevel: (level: number) => void }): Promise<number> {
+	const stream = await openMic({ deviceId })
+	const ctx = new AudioContext()
+	try {
+		const analyser = ctx.createAnalyser()
+		analyser.fftSize = 1024
+		ctx.createMediaStreamSource(stream).connect(analyser)
+		const data = new Float32Array(analyser.fftSize)
+		let loudest = 0
+		const until = Date.now() + ms
+		while (Date.now() < until) {
+			await new Promise((r) => setTimeout(r, 50))
+			analyser.getFloatTimeDomainData(data)
+			let peak = 0
+			for (const v of data) peak = Math.max(peak, Math.abs(v))
+			loudest = Math.max(loudest, peak)
+			onLevel(peak)
+		}
+		return loudest
+	} finally {
+		stream.getTracks().forEach((t) => t.stop())
+		void ctx.close()
+	}
+}
+
+export function createRecorder({ onLimit, getDeviceId }: { onLimit: () => void; getDeviceId: () => string | null }): Recorder {
 	let stream: MediaStream | null = null
 	let recorder: MediaRecorder | null = null
 	let chunks: Blob[] = []
@@ -64,7 +112,7 @@ export function createRecorder({ onLimit }: { onLimit: () => void }): Recorder {
 
 	return {
 		async start() {
-			stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+			stream = await openMic({ deviceId: getDeviceId() })
 			chunks = []
 			recorder = new MediaRecorder(stream)
 			recorder.ondataavailable = (e) => chunks.push(e.data)

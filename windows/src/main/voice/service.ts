@@ -13,7 +13,8 @@ import { createSpeaker, type Speaker } from './speaker'
 import { splitKeys } from '../api/key-rotation'
 import { createDeepgramStt, createGeminiStt, createOpenAiStt, createWhisperLocalStt } from './stt'
 import { createElevenLabsTts, createGeminiTts, createGoogleTts, createOpenAiTts, createPiperTts, createWindowsTts, type AudioPlayer, type SynthTts } from './tts'
-import { clipSeconds, isSilent, prepareClip } from './wav'
+import { log } from '../brain/protocol'
+import { clipPeak, clipSeconds, isSilent, prepareClip } from './wav'
 
 /** Gemini key 1 then key 2 (each may also hold several, comma-separated), in the order to try them. */
 export async function geminiKeys({ secrets }: { secrets: SecretStore }): Promise<string[]> {
@@ -87,12 +88,23 @@ export function createVoiceService({
 
 	return {
 		async transcribe({ clip, signal }) {
-			if (clipSeconds({ clip }) < 0.3 || isSilent({ clip })) return ''
+			// Every attempt is logged (tray > Copy log) so a hearing problem can be traced without guessing.
+			const seconds = clipSeconds({ clip })
+			const peak = clipPeak({ clip })
+			const id = getSettings().voice.stt
+			log({ msg: `voice: heard ${seconds.toFixed(1)}s, peak ${peak} of 32767, hearing with ${id}` })
+			if (seconds < 0.3) throw new VoiceError({ kind: 'failed', message: 'Too short. Keep holding the keys while you speak.' })
+			if (isSilent({ clip })) throw new VoiceError({ kind: 'failed', message: 'Your microphone only sent silence. Pick your microphone in the gear menu.' })
 			const provider = stt()
 			try {
-				return await provider.transcribe(prepareClip({ clip }), { language: getSettings().language ?? undefined, signal })
+				const startedAt = Date.now()
+				const text = await provider.transcribe(prepareClip({ clip }), { language: getSettings().language ?? undefined, signal })
+				log({ msg: `voice: ${id} returned ${text.length} characters in ${Date.now() - startedAt} ms` })
+				if (text === '') throw new VoiceError({ kind: 'failed', message: 'I heard sound but no words. Speak a bit closer to the mic, or switch Hearing to Gemini.' })
+				return text
 			} catch (e) {
 				if (isAbortError(e)) throw e
+				if (!(e instanceof VoiceError)) log({ msg: `voice: ${id} failed: ${e instanceof Error ? e.message : String(e)}` })
 				throw toVoiceError({ error: e, provider: PROVIDER_NAMES[provider.id] })
 			}
 		},

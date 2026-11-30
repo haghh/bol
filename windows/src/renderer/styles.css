@@ -494,3 +494,25 @@ kbd {
 	color: var(--error);
 	font-size: 12px;
 }
+
+/* Microphone test in the voice settings: a button and a live level bar. */
+.mictest {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.mictest .meter {
+	flex: 1;
+	height: 6px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.12);
+	overflow: hidden;
+}
+
+.mictest .meter > span {
+	display: block;
+	height: 100%;
+	background: #3b5bff;
+	transition: width 50ms linear;
+}

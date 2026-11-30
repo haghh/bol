@@ -41,10 +41,12 @@ export const Settings = z.object({
 			/** Provider-specific voice name; null is the provider's default. */
 			voiceName: z.string().nullable().catch(null),
 			muteMicWhileSpeaking: z.boolean().catch(true),
+			/** The microphone to record from (a browser deviceId); null is Windows' default. */
+			micDeviceId: z.string().nullable().catch(null),
 			/** Speak replies aloud. Off is "silent mode": replies only show in the bar. */
 			isSpeaking: z.boolean().catch(true),
 		})
-		.catch({ stt: 'whisper-local', tts: 'windows', voiceName: null, muteMicWhileSpeaking: true, isSpeaking: true }),
+		.catch({ stt: 'whisper-local', tts: 'windows', voiceName: null, muteMicWhileSpeaking: true, micDeviceId: null, isSpeaking: true }),
 })
 export type Settings = z.infer<typeof Settings>
 
