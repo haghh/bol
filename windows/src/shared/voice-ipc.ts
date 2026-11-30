@@ -1,16 +1,19 @@
 // What the voice bar and the main process say to each other about voice. The provider contracts are in
 // voice.ts; this file is the plumbing and the option tables the Settings panel is drawn from.
 
+import type { Settings } from './settings'
 import type { SttProviderId, TtsProviderId } from './voice'
 
 /** API keys Bol can hold. Values never travel to the renderer, only whether one is set. */
-export const KEY_NAMES = ['gemini', 'gemini2', 'openai', 'deepgram', 'elevenlabs', 'google'] as const
+export const KEY_NAMES = ['gemini', 'gemini2', 'nvidia', 'anthropic', 'openai', 'deepgram', 'elevenlabs', 'google'] as const
 export type KeyName = (typeof KEY_NAMES)[number]
 export type KeyStatus = Record<KeyName, boolean>
 
 export const KEY_LABELS: Record<KeyName, string> = {
 	gemini: 'Gemini key 1',
 	gemini2: 'Gemini key 2',
+	nvidia: 'NVIDIA key',
+	anthropic: 'Anthropic key',
 	openai: 'OpenAI key',
 	deepgram: 'Deepgram key',
 	elevenlabs: 'ElevenLabs key',
@@ -18,6 +21,15 @@ export const KEY_LABELS: Record<KeyName, string> = {
 }
 
 export type ProviderOption<Id extends string> = { id: Id; label: string; key: KeyName | null; hint: string }
+
+/** The brain: Claude Code on your subscription, or a model on one of your API keys. */
+export const BACKEND_OPTIONS: ProviderOption<Settings['backend']>[] = [
+	{ id: 'claude-code', label: 'Claude Code (your subscription)', key: null, hint: 'Uses the Claude Code you installed and signed in to.' },
+	{ id: 'gemini', label: 'Gemini', key: 'gemini', hint: 'Uses your Gemini keys, switching to key 2 when key 1 runs out.' },
+	{ id: 'nvidia', label: 'NVIDIA (build.nvidia.com)', key: 'nvidia', hint: 'Needs an NVIDIA API key from build.nvidia.com. Model: Kimi K3.1 Pro unless settings.json says otherwise.' },
+	{ id: 'anthropic', label: 'Anthropic API', key: 'anthropic', hint: 'Needs an Anthropic API key.' },
+	{ id: 'openai', label: 'OpenAI API', key: 'openai', hint: 'Needs an OpenAI API key.' },
+]
 
 export const STT_OPTIONS: ProviderOption<SttProviderId>[] = [
 	{ id: 'whisper-local', label: 'Whisper (local, offline)', key: null, hint: 'Free. Downloads a model on first use.' },

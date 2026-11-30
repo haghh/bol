@@ -52,7 +52,7 @@ changes apply without a restart:
 | Key          | Default         | Meaning |
 | ------------ | --------------- | ------- |
 | `hotkey`     | `Alt+Space`     | Hold to talk, tap to open the bar ([Electron accelerator](https://www.electronjs.org/docs/latest/api/accelerator); modifiers plus one key) |
-| `backend`    | `claude-code`   | `claude-code`, `anthropic`, `openai` or `gemini` (see [Backends](#backends)) |
+| `backend`    | `claude-code`   | `claude-code`, `anthropic`, `openai`, `gemini` or `nvidia` (see [Backends](#backends)) |
 | `model`      | `null`          | Model override; `null` uses the backend's default |
 | `effort`     | `medium`        | `medium`, `high`, `xhigh` or `max` |
 | `screen`     | `auto`          | `off` removes the screenshot and control tools |
@@ -115,7 +115,8 @@ limit, no network, or a download that failed. Nothing prompts you.
 
 ## Backends
 
-Switch with `backend` in settings; Bol restarts the engine on its own.
+Switch with *Brain* in the voice bar's gear menu (or `backend` in settings); Bol restarts the engine on its own.
+The gear menu also holds the keys: Gemini key 1 and 2, NVIDIA, Anthropic and OpenAI.
 
 | Backend       | Signs in with                      | Default model        | Tools |
 | ------------- | ---------------------------------- | -------------------- | ----- |
@@ -123,6 +124,7 @@ Switch with `backend` in settings; Bol restarts the engine on its own.
 | `anthropic`   | an Anthropic API key               | `claude-opus-5-5`    | the minimal set below |
 | `openai`      | an OpenAI API key                  | `gpt-5.6`            | the minimal set below |
 | `gemini`      | a Google AI Studio API key         | `gemini-pro-latest`  | the minimal set below |
+| `nvidia`      | an NVIDIA API key ([build.nvidia.com](https://build.nvidia.com)) | `moonshotai/kimi-k3.1-pro` | the minimal set below |
 
 The API-key backends run Bol's own tool loop on the [Vercel AI SDK](https://ai-sdk.dev) with a deliberately
 small tool set: `run_command` (PowerShell), `read_file`, `write_file`, `move_to_recycle_bin`,
@@ -137,7 +139,7 @@ Save a key once; it's encrypted for your Windows account (DPAPI) in `~\.bol\keys
 npm run set-key -- anthropic     # or openai, gemini; paste the key when asked
 ```
 
-An environment variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`) works too
+An environment variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `NVIDIA_API_KEY`) works too
 and takes precedence. The Gemini and OpenAI keys pasted in the voice bar's gear menu are used as well.
 
 **Several keys.** Give more than one key (comma-separated in `set-key` or the environment variable, or *Gemini

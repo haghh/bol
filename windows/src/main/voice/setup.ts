@@ -51,11 +51,10 @@ export function setupVoice(shell: VoiceShell): VoiceSetup {
 			decrypt: (data) => safeStorage.decryptString(data),
 		},
 	})
-	// The keys pasted in the gear menu also drive the API-key engines (Gemini with its key rotation, OpenAI).
+	// The keys pasted in the gear menu drive the API-key engines too, with key rotation (see api/key-rotation.ts).
 	setAppKeySource(async ({ provider }) => {
 		if (provider === 'gemini') return geminiKeys({ secrets })
-		if (provider === 'openai') return splitKeys({ text: (await secrets.get({ name: 'openai' })) ?? '' })
-		return []
+		return splitKeys({ text: (await secrets.get({ name: provider })) ?? '' })
 	})
 
 	const sendToBar = (event: VoiceEvent) => {
@@ -156,10 +155,10 @@ export function setupVoice(shell: VoiceShell): VoiceSetup {
 	})
 	ipcMain.handle('voice:saveSettings', async (e, patch: unknown): Promise<SimpleReply> => {
 		if (!isFromBar(e) || patch == null || typeof patch !== 'object') return { ok: false, error: 'Not allowed.' }
-		const { voice: voicePatch, language, whisperModel } = patch as Partial<Settings>
+		const { voice: voicePatch, language, whisperModel, backend } = patch as Partial<Settings>
 		const current = shell.getSettings()
-		// Only the voice-related settings can be changed from the bar; parseSettings drops anything invalid.
-		const next = parseSettings({ ...current, language: language === undefined ? current.language : language, whisperModel: whisperModel ?? current.whisperModel, voice: { ...current.voice, ...voicePatch } })
+		// Only the voice settings and the backend can be changed from the bar; parseSettings drops anything invalid.
+		const next = parseSettings({ ...current, backend: backend ?? current.backend, language: language === undefined ? current.language : language, whisperModel: whisperModel ?? current.whisperModel, voice: { ...current.voice, ...voicePatch } })
 		try {
 			await shell.applySettings(next)
 			return { ok: true }

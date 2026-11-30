@@ -19,6 +19,7 @@ export const KEY_ENV: Record<KeyProvider, string> = {
 	anthropic: 'ANTHROPIC_API_KEY',
 	openai: 'OPENAI_API_KEY',
 	gemini: 'GOOGLE_GENERATIVE_AI_API_KEY',
+	nvidia: 'NVIDIA_API_KEY',
 }
 
 type KeysFile = Partial<Record<KeyProvider, string>>

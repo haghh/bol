@@ -9,7 +9,7 @@ import { KEY_ENV, setApiKey, type KeyProvider } from '../src/main/api/secrets'
 
 const provider = process.argv[2] as KeyProvider | undefined
 if (provider == null || !(provider in KEY_ENV)) {
-	console.error('Usage: npm run set-key -- <anthropic|openai|gemini> [--clear]')
+	console.error('Usage: npm run set-key -- <anthropic|openai|gemini|nvidia> [--clear]')
 	process.exit(1)
 }
 

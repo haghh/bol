@@ -4,14 +4,14 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { Settings } from '../shared/settings'
-import { KEY_LABELS, KEY_NAMES, STT_OPTIONS, TTS_OPTIONS, type KeyName, type KeyStatus } from '../shared/voice-ipc'
+import { BACKEND_OPTIONS, KEY_LABELS, KEY_NAMES, STT_OPTIONS, TTS_OPTIONS, type KeyName, type KeyStatus } from '../shared/voice-ipc'
 
 type Voice = { id: string; name: string }
 
 export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone: () => void }) {
 	const [voices, setVoices] = useState<Voice[]>([])
 	const [voicesError, setVoicesError] = useState('')
-	const [keys, setKeys] = useState<KeyStatus>({ gemini: false, gemini2: false, openai: false, deepgram: false, elevenlabs: false, google: false })
+	const [keys, setKeys] = useState<KeyStatus>(() => Object.fromEntries(KEY_NAMES.map((n) => [n, false])) as KeyStatus)
 	const [drafts, setDrafts] = useState<Partial<Record<KeyName, string>>>({})
 	const [message, setMessage] = useState('')
 	const { stt, tts, voiceName, isSpeaking } = settings.voice
@@ -34,7 +34,7 @@ export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone
 		}
 	}, [tts, keys])
 
-	async function save(patch: Pick<Settings, 'voice' | 'language' | 'whisperModel'>) {
+	async function save(patch: Partial<Pick<Settings, 'voice' | 'language' | 'whisperModel' | 'backend'>>) {
 		const reply = await window.bol.voice.saveSettings(patch)
 		setMessage(reply.ok ? '' : reply.error)
 	}
@@ -47,10 +47,22 @@ export function SettingsPanel({ settings, onDone }: { settings: Settings; onDone
 		refreshKeys()
 	}
 
-	const needed = new Set<KeyName>([STT_OPTIONS.find((o) => o.id === stt)?.key, TTS_OPTIONS.find((o) => o.id === tts)?.key].filter((k): k is KeyName => k != null))
+	const backend = BACKEND_OPTIONS.find((o) => o.id === settings.backend)
+	const needed = new Set<KeyName>([backend?.key, STT_OPTIONS.find((o) => o.id === stt)?.key, TTS_OPTIONS.find((o) => o.id === tts)?.key].filter((k): k is KeyName => k != null))
 
 	return (
 		<div className="panel">
+			<label>
+				Brain
+				<select value={settings.backend} onChange={(e) => void save({ backend: e.target.value as Settings['backend'] })}>
+					{BACKEND_OPTIONS.map((o) => (
+						<option key={o.id} value={o.id}>
+							{o.label}
+						</option>
+					))}
+				</select>
+			</label>
+			{backend != null && backend.key != null && <div className="hint">{backend.hint}</div>}
 			<label>
 				Hearing
 				<select value={stt} onChange={(e) => void saveVoice({ stt: e.target.value as Settings['voice']['stt'] })}>

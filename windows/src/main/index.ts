@@ -184,10 +184,12 @@ async function startEngine() {
 /** Settings changed from the bar: save them, and tell the engine and the bar. The file watcher repeats this harmlessly. */
 async function applySettings(next: Settings) {
 	const isHotkeyChanged = next.hotkey !== settings.hotkey
+	const isBackendChanged = next.backend !== settings.backend
 	settings = next
 	await saveSettings(next)
 	if (isHotkeyChanged) registerHotkey()
-	void engine?.updateSettings(next)
+	if (isBackendChanged) void startEngine()
+	else void engine?.updateSettings(next)
 	bar?.webContents.send('bol:settings', next)
 }
 

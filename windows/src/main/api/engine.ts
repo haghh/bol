@@ -84,7 +84,7 @@ function describeError({ error, provider }: { error: unknown; provider: KeyProvi
 	return `Sorry, the request failed: ${(e?.message ?? String(error)).slice(0, 200)}`
 }
 
-const providerLabel = (p: KeyProvider) => ({ anthropic: 'Anthropic', openai: 'OpenAI', gemini: 'Gemini' })[p]
+const providerLabel = (p: KeyProvider) => ({ anthropic: 'Anthropic', openai: 'OpenAI', gemini: 'Gemini', nvidia: 'NVIDIA' })[p]
 
 /** `languageModel` replaces the provider's model (tests use a mock). */
 export const createApiEngine = ({
@@ -234,7 +234,8 @@ export const createApiEngine = ({
 				tools: tools(),
 				stopWhen: stepCountIs(MAX_STEPS),
 				abortSignal: controller.signal,
-				reasoning: settings.effort,
+				// NVIDIA's models don't all take a reasoning effort, and some refuse a request that has one.
+				reasoning: provider === 'nvidia' ? undefined : settings.effort,
 				onStepFinish: (step) => {
 					// What the model says between tool calls, for the voice bar (the original's `text` event).
 					if (step.toolCalls.length > 0 && step.text.trim() !== '') emit({ type: 'text', text: step.text })

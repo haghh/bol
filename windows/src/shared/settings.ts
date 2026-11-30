@@ -3,7 +3,7 @@
 
 import { z } from 'zod'
 
-export const BACKENDS = ['claude-code', 'anthropic', 'openai', 'gemini'] as const
+export const BACKENDS = ['claude-code', 'anthropic', 'openai', 'gemini', 'nvidia'] as const
 export const STT_PROVIDERS = ['whisper-local', 'gemini', 'openai', 'deepgram'] as const
 export const TTS_PROVIDERS = ['windows', 'gemini', 'openai', 'elevenlabs', 'google', 'piper', 'kokoro'] as const
 
