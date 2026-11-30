@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { createSecretStore, type SecretCrypto } from '../secrets'
 import { parseHotkey } from './hotkey'
+import { quickStart } from './speaker'
 import { cleanForSpeech, cleanTranscript, splitForSpeech } from './text'
 import { clipToWav, isSilent, pcmBytesToWav, prepareClip, readWavHeader } from './wav'
 
@@ -50,6 +51,15 @@ test('splitForSpeech keeps sentences whole and chunks bounded', () => {
 	const many = splitForSpeech({ text: Array.from({ length: 30 }, (_, i) => `Sentence number ${i}.`).join(' ') })
 	assert.ok(many.every((c) => c.length <= 280))
 	assert.ok(many.length >= 2)
+})
+
+test('quickStart cuts a long opening at a comma so speech starts sooner', () => {
+	const long = 'Done, I opened Chrome on your Gmail inbox and archived the three newsletters from this morning that you asked about.'
+	const [first, second, third] = quickStart({ chunks: [long, 'Next.'] })
+	assert.ok((first?.length ?? 0) <= 80 && (first?.length ?? 0) > 25, first)
+	assert.equal(`${first} ${second}`, long)
+	assert.equal(third, 'Next.')
+	assert.deepEqual(quickStart({ chunks: ['Short reply.'] }), ['Short reply.'])
 })
 
 test('cleanTranscript removes whisper.cpp annotations', () => {

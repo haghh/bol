@@ -151,7 +151,7 @@ test('Gemini TTS: returns a WAV in the chosen voice', async () => {
 	const tts = createGeminiTts({ player: silentPlayer, getKeys: async () => ['AIza-solo'], fetchFn: fn })
 	const wav = await tts.synthesize('hello', { voice: 'Puck' })
 	assert.equal(String.fromCharCode(...wav.subarray(0, 4)), 'RIFF')
-	assert.match(calls[0]?.url ?? '', /gemini-3\.8-flash-tts:generateContent$/)
+	assert.match(calls[0]?.url ?? '', /gemini-3\.8-flash-lite-tts:generateContent$/)
 	assert.match(String(calls[0]?.init.body), /"voiceName":"Puck"/)
 	await tts.synthesize('hello', { voice: 'coral' })
 	assert.match(String(calls[1]?.init.body), /"voiceName":"Kore"/)
@@ -175,8 +175,10 @@ test('speaker: speaks sentences in order, prefetching the next while one plays',
 	const speaker = createSpeaker({ getProvider: () => tts, getVoice: () => null, player, onSpeaking: (s) => speaking.push(s), onError: () => assert.fail('no error expected') })
 	await speaker.speak({ text: `${longSentence('One')} ${longSentence('Two')}` })
 	assert.deepEqual(speaking, [true, false])
-	assert.equal(log.filter((l) => l.startsWith('play')).length, 2)
-	assert.ok(log.indexOf('synth Two w') < log.indexOf(log.filter((l) => l.startsWith('play'))[1] ?? ''), log.join(' | '))
+	// The long first sentence is cut once near the start (quickStart), so three pieces play.
+	const plays = log.filter((l) => l.startsWith('play'))
+	assert.equal(plays.length, 3)
+	assert.ok(log.indexOf('synth Two w') < log.indexOf(plays[2] ?? ''), log.join(' | '))
 })
 
 test('speaker: stop() cuts it off without an error; a failure is reported once', async () => {

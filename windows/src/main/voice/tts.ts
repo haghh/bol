@@ -265,7 +265,8 @@ export function createGoogleTts({
 	})
 }
 
-export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-tts'
+/** The lite model: noticeably quicker to answer than gemini-3.8-flash-tts, which matters most for a spoken reply. */
+export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts'
 /** Gemini's prebuilt voices; Kore is the default. */
 export const GEMINI_VOICES = [
 	'Kore', 'Puck', 'Charon', 'Fenrir', 'Leda', 'Orus', 'Aoede', 'Zephyr', 'Callirrhoe', 'Autonoe', 'Enceladus', 'Iapetus', 'Umbriel',

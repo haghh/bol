@@ -88,7 +88,7 @@ Click the gear in the bar to pick providers and enter API keys. The defaults nee
 | --- | --- |
 | **Windows voices** (default) | Nothing to do. Uses the voices installed in Windows (SAPI). Add more under Settings > Time & language > Speech. |
 | **Piper, local** | Nothing to do. On first use Bol downloads [Piper](https://github.com/rhasspy/piper) (22 MB) and the `en_US-lessac-medium` voice (63 MB), then works offline. Other voices: download a `.onnx` and its `.onnx.json` from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) into `~\.bol\voice\piper\voices`; they appear in the *Voice* list. |
-| **Gemini voices** | The same Gemini keys, with the same switching. Uses `gemini-3.8-flash-tts`; pick from Gemini's 30 voices (Kore by default). |
+| **Gemini voices** | The same Gemini keys, with the same switching. Uses `gemini-3.8-flash-lite-tts` (the quickest to answer); pick from Gemini's 30 voices (Kore by default). |
 | **OpenAI voices** | Same OpenAI key as above. Uses `gpt-4o-mini-tts`. |
 | **ElevenLabs** | Create a key at [elevenlabs.io/app/settings/api-keys](https://elevenlabs.io/app/settings/api-keys), paste it under *ElevenLabs key*. Your voices appear in the *Voice* list. |
 | **Google Cloud voices** | In the [Google Cloud console](https://console.cloud.google.com), enable the *Cloud Text-to-Speech API* for a project with billing on, create an API key under *APIs & Services > Credentials* (restrict it to that API), and paste it under *Google Cloud key*. Defaults to the Chirp 3 HD voice *Kore*; the *Voice* list shows Chirp 3 HD, Neural2, WaveNet and Standard voices for your *Language* (English when unset). Free each month: 1M characters on Chirp 3 HD and Neural2, 4M on WaveNet and Standard. |

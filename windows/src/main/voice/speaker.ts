@@ -10,6 +10,22 @@ export type Speaker = {
 	stop: () => void
 }
 
+const QUICK_CHARS = 80
+
+/**
+ * Cuts a long first chunk at a comma (or a space) near the start, so the first audio comes back sooner:
+ * synthesis time grows with length, and the rest is synthesised while the opening words play.
+ */
+export function quickStart({ chunks }: { chunks: string[] }): string[] {
+	const [first, ...rest] = chunks
+	if (first == null || first.length <= QUICK_CHARS + 20) return chunks
+	const window = first.slice(0, QUICK_CHARS)
+	const comma = Math.max(window.lastIndexOf(', '), window.lastIndexOf('; '))
+	const at = comma > 25 ? comma + 1 : window.lastIndexOf(' ')
+	if (at < 25) return chunks
+	return [first.slice(0, at).trim(), first.slice(at).trim(), ...rest]
+}
+
 export function createSpeaker({
 	getProvider,
 	getVoice,
@@ -40,7 +56,7 @@ export function createSpeaker({
 			const voice = getVoice()
 			onSpeaking(true)
 			try {
-				const chunks = splitForSpeech({ text: spoken })
+				const chunks = quickStart({ chunks: splitForSpeech({ text: spoken }) })
 				const synth = (chunk: string) => {
 					const p = provider.synthesize(chunk, { voice, signal })
 					p.catch(() => {}) // surfaced when awaited; this only stops "unhandled rejection" if we stop first
