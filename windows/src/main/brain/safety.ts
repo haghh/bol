@@ -158,7 +158,7 @@ const deny = (reason: string): HookJSONOutput => ({
 /** Tools whose calls never need logging or approval: Bol's own read-only bookkeeping. */
 const QUIET_TOOLS = new Set(['mcp__bol__list_tasks', 'mcp__bol__cursor_position', 'mcp__bol__wait'])
 
-async function logAction(entry: Record<string, unknown>) {
+export async function logAction(entry: Record<string, unknown>) {
 	await appendFile(ACTIONS_FILE, JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n', {
 		mode: 0o600,
 	}).catch((e) => log({ msg: `action log: ${e}` }))

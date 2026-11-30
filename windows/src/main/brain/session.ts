@@ -11,6 +11,7 @@ import type { BrainEvent } from '../../shared/events'
 import type { Settings } from '../../shared/settings'
 import {
 	BOL_PROMPT,
+	DEFAULT_CLAUDE_MODEL,
 	IDLE_CONVERSATION_MS,
 	MEMORY_DIR,
 	PROMPT_FILE,
@@ -43,7 +44,10 @@ let runtime: Runtime | null = null
 
 /** Called before anything else, and again whenever settings change (new conversations pick them up). */
 export function configureSession(next: Runtime) {
+	const isModelChanged = runtime != null && runtime.settings.model !== next.settings.model
 	runtime = next
+	// A model picked in the gear menu takes effect on the running conversation, not only the next one.
+	if (isModelChanged) foreground?.setModel({ model: next.settings.model })
 }
 
 function getRuntime(): Runtime {
@@ -170,6 +174,10 @@ class Conversation {
 		this.input.push({ text: this.lastInput })
 	}
 
+	setModel({ model }: { model: string | null }) {
+		this.query?.setModel(model ?? DEFAULT_CLAUDE_MODEL).catch((e: unknown) => log({ msg: `couldn't switch model: ${e}` }))
+	}
+
 	async interrupt() {
 		if (this.request == null) return
 		this.isInterrupting = true
@@ -207,7 +215,7 @@ class Conversation {
 			options: {
 				cwd,
 				sessionStore: archive,
-				model: settings.model ?? undefined,
+				model: settings.model ?? DEFAULT_CLAUDE_MODEL,
 				effort: settings.effort,
 				// Every tool call runs without asking: Bol never stops to confirm an action. The safety hooks
 				// below still refuse the hard-block list, keep copies before overwrites and log every call.

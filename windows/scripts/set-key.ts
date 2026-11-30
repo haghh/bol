@@ -9,7 +9,7 @@ import { KEY_ENV, setApiKey, type KeyProvider } from '../src/main/api/secrets'
 
 const provider = process.argv[2] as KeyProvider | undefined
 if (provider == null || !(provider in KEY_ENV)) {
-	console.error('Usage: npm run set-key -- <anthropic|openai|gemini> [--clear]')
+	console.error('Usage: npm run set-key -- <anthropic|openai|gemini|nvidia> [--clear]')
 	process.exit(1)
 }
 
@@ -28,7 +28,7 @@ const output = new Writable({
 	},
 })
 const rl = createInterface({ input: process.stdin, output, terminal: true })
-process.stdout.write(`Paste your ${provider} API key and press Enter: `)
+process.stdout.write(`Paste your ${provider} API key (several? separate them with commas) and press Enter: `)
 isMuted = true
 rl.question('', async (key) => {
 	isMuted = false

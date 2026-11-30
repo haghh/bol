@@ -7,12 +7,21 @@ files:
   - out/**
   - resources/**
   - package.json
+  # The Agent SDK's per-platform packages carry a whole Claude Code binary. Bol drives the user's own installed
+  # Claude Code (pathToClaudeCodeExecutable) and must never ship one.
+  - '!node_modules/@anthropic-ai/claude-agent-sdk-*/**'
 # The Agent SDK spawns Claude Code with files from its package: keep them outside the asar.
 asarUnpack:
   - node_modules/@anthropic-ai/**
 win:
   target: nsis
-  icon: resources/icon.png
+  icon: resources/bol.ico
 nsis:
+  # One click: no admin rights, installs for this user, then starts Bol.
   oneClick: true
   perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Bol
+  runAfterFinish: true
+  artifactName: Bol-Setup-${version}.exe
